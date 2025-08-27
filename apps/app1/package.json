@@ -1,0 +1,44 @@
+{
+  "name": "app1",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "clean": "rm -rf .next",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:run": "vitest run",
+    "test:visual": "playwright test",
+    "test:visual:ui": "playwright test --ui",
+    "test:visual:debug": "playwright test --debug",
+    "test:visual:update": "playwright test --update-snapshots",
+    "test:visual:force": "playwright test",
+    "fart": "fart",
+    "fart:dev": "fart dev",
+    "fart:config": "fart config",
+    "fart:init": "fart init",
+    "dev:record": "RECORD_VISUAL=true next dev",
+    "dev:with-recording": "concurrently \"yarn fart:dev\" \"yarn dev:record\"",
+    "dev:with-recording:watch": "concurrently \"yarn fart:dev\" \"yarn dev:record\" --names \"recorder,next\" --prefix-colors \"blue,green\""
+  },
+  "dependencies": {
+    "fart": "*",
+    "next": "14.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.46.1",
+    "@types/node": "^20.8.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "concurrently": "^8.2.0",
+    "eslint": "^8.51.0",
+    "eslint-config-next": "14.0.0",
+    "typescript": "^5.2.0",
+    "vitest": "^2.0.5"
+  }
+}

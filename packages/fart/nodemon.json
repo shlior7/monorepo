@@ -1,0 +1,25 @@
+{
+  "watch": [
+    "src/**/*.ts",
+    "src/**/*.js"
+  ],
+  "ext": "ts,js",
+  "ignore": [
+    "dist/**/*",
+    "node_modules/**/*",
+    "**/*.d.ts"
+  ],
+  "exec": "tsx src/standalone.ts",
+  "env": {
+    "NODE_ENV": "development"
+  },
+  "restartable": "rs",
+  "colours": true,
+  "verbose": true,
+  "events": {
+    "restart": "echo '🔄 Restarting recorder server due to file changes...'",
+    "crash": "echo '💥 Server crashed! Waiting for file changes to restart...'",
+    "exit": "echo '👋 Recorder server stopped'"
+  },
+  "delay": 500
+}
