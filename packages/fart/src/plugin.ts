@@ -1,17 +1,12 @@
-// Next.js config plugin: withFart
-import type { NextConfig } from 'next';
+/**
+ * Vite/Next.js plugin stub
+ * TODO: Implement plugin for framework integration
+ */
 
-export function withFart(nextConfig: NextConfig): NextConfig {
+export function fartPlugin() {
   return {
-    ...nextConfig,
-    env: {
-      ...nextConfig.env,
-      RECORD_VISUAL: process.env.RECORD_VISUAL || 'false',
-    },
+    name: 'fart-plugin',
   };
 }
 
-// Legacy export for backward compatibility
-export const withRecordVisual = withFart;
-
-export { default as RecordingScript } from './RecordingScript';
+export default fartPlugin;

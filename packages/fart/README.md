@@ -1,6 +1,6 @@
 # 🎯 FART - Frontend Action Recording Testkit
 
-**FART** _(Frontend Action Recording Testkit)_ is a powerful tool that records user interactions on your web application and automatically generates Playwright visual tests.
+**FART** _(Frontend UI Recording Testkit)_ is a powerful tool that records user interactions on your web application and automatically generates Playwright visual tests.
 
 ## 🚀 Features
 
@@ -29,61 +29,102 @@ import { FartConfig } from 'fart';
 const config: FartConfig = {
   // Directory where test files will be generated (relative to this config file)
   testDir: './tests',
-  
+
   // Base URL of your application for recording
   baseUrl: 'http://localhost:3000',
-  
+
   // Playwright settings
   playwright: {
     browser: 'chromium', // 'chromium' | 'firefox' | 'webkit'
-    platform: 'darwin',  // or 'linux', 'win32'
+    platform: 'darwin', // or 'linux', 'win32'
     screenshot: {
       fullPage: true,
       maxDiffPixels: 100,
       threshold: 0.2,
     },
   },
-  
+
   // Recording server settings
   server: {
     port: 3001,
     host: 'localhost',
+  },
+
+  // Timing configuration for test execution (NEW!)
+  timing: {
+    minTimeout: 100, // Minimum timeout between actions (prevents too-fast replays)
+    minScreenshotDelay: 200, // Minimum delay before screenshots
+    timingMultiplier: 1.0, // Multiplier for recorded timing (1.0 = exact, >1.0 = slower)
+    maxTimeout: 10000, // Maximum timeout cap (prevents excessive waits)
   },
 };
 
 export default config;
 ```
 
+### ⏱️ Dynamic Timing
+
+FART now records the actual time between your actions and uses those timings when generating tests! This means:
+
+- **Realistic tests**: Tests wait the same amount of time you waited during recording
+- **No flaky timeouts**: No more guessing hardcoded values like `waitForTimeout(500)`
+- **Configurable**: Set minimum/maximum bounds and timing multipliers to adjust speed
+- **Automatic**: Works out-of-the-box, no special configuration needed
+
+Example: If you wait 2 seconds for an animation to complete during recording, the generated test will automatically include `await page.waitForTimeout(2000)` at that point.
+
+````
+
 ## 🎬 Usage
 
-### 1. Start Recording Server
+### Quick Start
 
-```bash
-npx fart dev
-```
-
-### 2. Add Recording Script to Your App
-
-Add the FART recording script to your application during development:
+1. **Add FART to your development setup:**
 
 ```javascript
-// In your app's development setup
+// In your app's development entry point (e.g., Next.js layout, Vite main, etc.)
 if (process.env.RECORD_VISUAL === 'true') {
-  // Import FART recording script
   require('fart/dist/inject.js');
 }
 ```
 
-### 3. Record Interactions
+2. **Start development with recording enabled:**
 
-1. Open your application in the browser
-2. Interact with your UI (clicks, form inputs, etc.)
-3. Tests are automatically generated in your configured `testDir`
+```bash
+# This automatically starts both FART server AND your dev server with recording enabled
+fart dev
 
-### 4. Run Tests
+# Or add to package.json:
+# "scripts": {
+#   "dev:record": "fart dev"
+# }
+```
+
+The `fart dev` command automatically:
+- ✅ Starts the FART recording server on port 3001
+- ✅ Detects your package manager (yarn/npm/pnpm)
+- ✅ Runs your `dev` script with `RECORD_VISUAL=true`
+- ✅ Handles cleanup when you stop the server
+
+3. **Record your interactions:**
+   - Open your app in the browser
+   - Click the red recording button (bottom right)
+   - Interact with your UI
+   - Click stop when done
+   - Enter a test name
+
+4. **Run your tests:**
 
 ```bash
 npx playwright test
+```
+
+### Advanced Usage
+
+If your dev command is not called `dev` or you need a custom command:
+
+```bash
+fart dev --dev-command "npm run start:dev"
 ```
 
 ## 📁 Generated Test Structure
@@ -185,3 +226,4 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ## 📄 License
 
 MIT
+````

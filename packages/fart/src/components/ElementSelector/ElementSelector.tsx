@@ -1,6 +1,22 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { elementHasGoodSelector, generateSelectorString } from '../../selectorConfig';
+
+const shouldSkipElement = (element: HTMLElement | null): boolean => {
+  if (!element) return true;
+
+  return Boolean(
+    element.closest('#fart-recorder-root') ||
+      element.closest('#fart-recorder-tooltip') ||
+      element.closest('#fart-element-selector-overlay') ||
+      element.closest('#fart-recorder-container') ||
+      element.id === 'fart-recorder' ||
+      element.id === 'fart-screenshot' ||
+      element.id === 'fart-recorder-tooltip'
+  );
+};
+
 
 export interface SelectedElement {
   element: HTMLElement;
@@ -18,106 +34,77 @@ interface ElementSelectorProps {
   onCancel: () => void;
 }
 
+const UNSELECTABLE_MESSAGE =
+  'Element needs an id, class name, data-testid, aria-label, placeholder, or text content. Hover an ancestor or update the markup.';
+
 const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSelected, onCancel }) => {
   const [hoveredElement, setHoveredElement] = useState<SelectedElement | null>(null);
+  const [currentElement, setCurrentElement] = useState<HTMLElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [selectionWarning, setSelectionWarning] = useState<string | null>(null);
 
-  // Generate a unique selector for an element using enhanced logic
-  const generateSelector = useCallback((element: HTMLElement): string => {
-    // Priority order: id > data-testid > data-hook > unique class > text content > nth-child path
+  const elementHasAllowedSelector = useCallback((element: HTMLElement | null): boolean => {
+    if (!element) return false;
+    return elementHasGoodSelector(element);
+  }, []);
 
-    // 1. ID selector (highest priority)
-    if (element.id) {
-      return `#${element.id}`;
-    }
+  const findSelectableAncestor = useCallback(
+    (element: HTMLElement | null): HTMLElement | null => {
+      let current: HTMLElement | null = element;
 
-    // 2. data-testid attribute
-    const testId = element.getAttribute('data-testid');
-    if (testId) {
-      return `[data-testid="${testId}"]`;
-    }
-
-    // 3. data-hook attribute
-    const dataHook = element.getAttribute('data-hook');
-    if (dataHook) {
-      return `[data-hook="${dataHook}"]`;
-    }
-
-    // 4. Try to find a unique class
-    if (element.className) {
-      const classes = element.className.split(' ').filter((cls) => cls.trim());
-      for (const cls of classes) {
-        const elementsWithClass = document.querySelectorAll(`.${cls}`);
-        if (elementsWithClass.length === 1) {
-          return `.${cls}`;
+      while (current && current !== document.body) {
+        if (shouldSkipElement(current)) {
+          current = current.parentElement;
+          continue;
         }
-      }
-    }
 
-    // 5. Text content for interactive elements
-    const textContent = element.textContent?.trim();
-    if (textContent && textContent.length > 0 && textContent.length < 50) {
-      const interactiveElements = ['button', 'a', 'span', 'div', 'label'];
-      if (interactiveElements.includes(element.tagName.toLowerCase())) {
-        // Check if text selector would be unique
-        try {
-          const elementsWithSameTag = document.querySelectorAll(element.tagName.toLowerCase());
-          const matchingElements = Array.from(elementsWithSameTag).filter((el) => el.textContent?.trim() === textContent);
-          if (matchingElements.length === 1) {
-            return `text="${textContent.replace(/"/g, '\\"')}"`;
-          }
-        } catch (error) {
-          // Fallback if selector is invalid
+        if (elementHasAllowedSelector(current)) {
+          return current;
         }
-      }
-    }
 
-    // 6. Attribute-based selectors
-    const attributes = ['aria-label', 'title', 'placeholder', 'alt', 'role'];
-    for (const attr of attributes) {
-      const value = element.getAttribute(attr);
-      if (value && value.trim()) {
-        const attrSelector = `[${attr}="${value.replace(/"/g, '\\"')}"]`;
-        try {
-          const elementsWithAttr = document.querySelectorAll(attrSelector);
-          if (elementsWithAttr.length === 1) {
-            return attrSelector;
-          }
-        } catch (error) {
-          // Continue to next attribute
+        current = current.parentElement;
+      }
+
+      return null;
+    },
+    [elementHasAllowedSelector]
+  );
+
+  const findSelectableDescendant = useCallback(
+    (element: HTMLElement | null): HTMLElement | null => {
+      if (!element) {
+        return null;
+      }
+
+      const queue: HTMLElement[] = Array.from(element.children) as HTMLElement[];
+
+      while (queue.length > 0) {
+        const candidate = queue.shift();
+        if (!candidate) {
+          continue;
         }
-      }
-    }
 
-    // 7. Generate path-based selector as fallback
-    const path: string[] = [];
-    let currentElement: HTMLElement | null = element;
-
-    while (currentElement && currentElement !== document.body) {
-      let selector = currentElement.tagName.toLowerCase();
-
-      if (currentElement.id) {
-        selector += `#${currentElement.id}`;
-        path.unshift(selector);
-        break;
-      }
-
-      const parent: HTMLElement | null = currentElement.parentElement;
-      if (parent) {
-        const siblings = Array.from(parent.children).filter((child: Element) => child.tagName === currentElement!.tagName);
-
-        if (siblings.length > 1) {
-          const index = siblings.indexOf(currentElement) + 1;
-          selector += `:nth-child(${index})`;
+        if (shouldSkipElement(candidate)) {
+          queue.push(...(Array.from(candidate.children) as HTMLElement[]));
+          continue;
         }
+
+        if (elementHasAllowedSelector(candidate)) {
+          return candidate;
+        }
+
+        queue.push(...(Array.from(candidate.children) as HTMLElement[]));
       }
 
-      path.unshift(selector);
-      currentElement = parent;
-    }
+      return null;
+    },
+    [elementHasAllowedSelector]
+  );
 
-    return path.join(' > ');
+  // Generate a selector using shared logic from selectorConfig
+  const generateSelectorForElement = useCallback((element: HTMLElement): string => {
+    return generateSelectorString(element);
   }, []);
 
   // Create element info from DOM element
@@ -127,17 +114,29 @@ const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSe
       const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
       const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
 
+      // Safely extract className
+      let classNameStr: string | undefined;
+      if (element.className) {
+        if (typeof element.className === 'string') {
+          classNameStr = element.className || undefined;
+        } else if (typeof element.className === 'object' && 'baseVal' in element.className) {
+          classNameStr = (element.className as SVGAnimatedString).baseVal || undefined;
+        } else {
+          classNameStr = String(element.className) || undefined;
+        }
+      }
+
       return {
         element,
-        selector: generateSelector(element),
+        selector: generateSelectorForElement(element),
         tagName: element.tagName.toLowerCase(),
         id: element.id || undefined,
-        className: element.className || undefined,
+        className: classNameStr,
         textContent: element.textContent?.trim().slice(0, 50) || undefined,
         rect: new DOMRect(rect.left + scrollLeft, rect.top + scrollTop, rect.width, rect.height),
       };
     },
-    [generateSelector]
+    [generateSelectorForElement]
   );
 
   // Handle mouse move to highlight elements
@@ -147,22 +146,28 @@ const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSe
 
       const target = event.target as HTMLElement;
 
-      // Skip our own overlay elements and FART UI
-      if (
-        !target ||
-        target.closest('#fart-element-selector-overlay') ||
-        target.closest('#fart-recorder-container') ||
-        target.id === 'fart-recorder' ||
-        target.id === 'fart-screenshot'
-      ) {
+      if (!target || shouldSkipElement(target)) {
         setHoveredElement(null);
+        setCurrentElement(null);
+        setSelectionWarning(null);
         return;
       }
 
-      const elementInfo = createElementInfo(target);
+      const selectableElement = findSelectableAncestor(target);
+
+      if (!selectableElement) {
+        setHoveredElement(null);
+        setCurrentElement(null);
+        setSelectionWarning(UNSELECTABLE_MESSAGE);
+        return;
+      }
+
+      setSelectionWarning(null);
+      setCurrentElement(selectableElement);
+      const elementInfo = createElementInfo(selectableElement);
       setHoveredElement(elementInfo);
     },
-    [isActive, createElementInfo]
+    [isActive, createElementInfo, findSelectableAncestor]
   );
 
   // Handle element selection
@@ -178,7 +183,7 @@ const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSe
     [isActive, hoveredElement, onElementSelected]
   );
 
-  // Handle escape key to cancel
+  // Handle escape key to cancel and arrow keys for navigation
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (!isActive) return;
@@ -186,9 +191,53 @@ const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSe
       if (event.key === 'Escape') {
         event.preventDefault();
         onCancel();
+        return;
+      }
+
+      // Navigate up the DOM tree with ArrowUp
+      if (event.key === 'ArrowUp' && currentElement) {
+        event.preventDefault();
+
+        const selectableParent = findSelectableAncestor(currentElement.parentElement);
+
+        if (selectableParent) {
+          setCurrentElement(selectableParent);
+          const elementInfo = createElementInfo(selectableParent);
+          setHoveredElement(elementInfo);
+          setSelectionWarning(null);
+        }
+      }
+
+      // Navigate down the DOM tree with ArrowDown
+      if (event.key === 'ArrowDown' && currentElement) {
+        event.preventDefault();
+
+        const selectableChild = findSelectableDescendant(currentElement);
+
+        if (selectableChild) {
+          setCurrentElement(selectableChild);
+          const elementInfo = createElementInfo(selectableChild);
+          setHoveredElement(elementInfo);
+          setSelectionWarning(null);
+        }
+      }
+
+      // Confirm selection with Enter
+      if (event.key === 'Enter' && hoveredElement) {
+        event.preventDefault();
+        onElementSelected(hoveredElement);
       }
     },
-    [isActive, onCancel]
+    [
+      isActive,
+      onCancel,
+      currentElement,
+      hoveredElement,
+      createElementInfo,
+      onElementSelected,
+      findSelectableAncestor,
+      findSelectableDescendant,
+    ]
   );
 
   // Set up event listeners
@@ -211,8 +260,34 @@ const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSe
     } else {
       setIsVisible(false);
       setHoveredElement(null);
+      setSelectionWarning(null);
     }
   }, [isActive, handleMouseMove, handleClick, handleKeyDown]);
+
+  // When element selector is active, prevent page scrolling
+  useEffect(() => {
+    if (isActive) {
+      // Prevent scrolling
+      const preventDefault = (e: Event) => e.preventDefault();
+
+      // Store original overflow
+      const originalOverflow = document.body.style.overflow;
+
+      // Disable page scroll
+      document.body.style.overflow = 'hidden';
+
+      // Prevent wheel events
+      document.addEventListener('wheel', preventDefault, { passive: false });
+      document.addEventListener('touchmove', preventDefault, { passive: false });
+
+      return () => {
+        // Restore scrolling when selector is closed
+        document.body.style.overflow = originalOverflow;
+        document.removeEventListener('wheel', preventDefault);
+        document.removeEventListener('touchmove', preventDefault);
+      };
+    }
+  }, [isActive]);
 
   if (!isVisible) return null;
 
@@ -279,7 +354,7 @@ const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSe
           <div style={{ marginBottom: '4px' }}>
             <strong>{hoveredElement.tagName}</strong>
             {hoveredElement.id && <span style={{ color: '#fbbf24' }}>#{hoveredElement.id}</span>}
-            {hoveredElement.className && <span style={{ color: '#a78bfa' }}>.{hoveredElement.className.split(' ')[0]}</span>}
+            {hoveredElement.className && <span style={{ color: '#a78bfa' }}>.{hoveredElement.className.toString().split(' ')[0]}</span>}
           </div>
           <div style={{ color: '#9ca3af', fontSize: '11px' }}>{hoveredElement.selector}</div>
           {hoveredElement.textContent && (
@@ -299,25 +374,62 @@ const ElementSelector: React.FC<ElementSelectorProps> = ({ isActive, onElementSe
           color: 'white',
           padding: '12px 20px',
           borderRadius: '8px',
-          fontSize: '14px',
+          fontSize: '13px',
           fontWeight: '500',
           zIndex: 1000001,
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
           backdropFilter: 'blur(8px)',
           textAlign: 'center',
+          lineHeight: '1.6',
         }}
       >
-        🎯 Click on an element to select it for screenshot • Press <kbd>Escape</kbd> to cancel
-        <style jsx>{`
-          kbd {
-            background: rgba(255, 255, 255, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            border-radius: 4px;
-            padding: 2px 6px;
-            font-size: 12px;
-            margin: 0 2px;
-          }
-        `}</style>
+        <div style={{ marginBottom: '6px' }}>
+          🎯 <strong>Click</strong> to select element
+        </div>
+        <div style={{ fontSize: '12px', color: '#d1d5db' }}>
+          <kbd
+            style={{
+              background: 'rgba(255, 255, 255, 0.2)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              borderRadius: '4px',
+              padding: '2px 6px',
+              fontSize: '11px',
+              margin: '0 2px',
+            }}
+          >
+            ↑
+          </kbd>{' '}
+          parent •{' '}
+          <kbd
+            style={{
+              background: 'rgba(255, 255, 255, 0.2)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              borderRadius: '4px',
+              padding: '2px 6px',
+              fontSize: '11px',
+              margin: '0 2px',
+            }}
+          >
+            ↓
+          </kbd>{' '}
+          child •{' '}
+          <kbd
+            style={{
+              background: 'rgba(255, 255, 255, 0.2)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              borderRadius: '4px',
+              padding: '2px 6px',
+              fontSize: '11px',
+              margin: '0 2px',
+            }}
+          >
+            Esc
+          </kbd>{' '}
+          cancel
+        </div>
+        {selectionWarning && (
+          <div style={{ marginTop: '6px', color: '#f87171', fontSize: '12px', fontWeight: 500 }}>{selectionWarning}</div>
+        )}
       </div>
     </>
   );

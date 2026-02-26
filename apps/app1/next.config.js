@@ -1,5 +1,3 @@
-const { withFart } = require('../../packages/fart/dist');
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -8,4 +6,4 @@ const nextConfig = {
   },
 }
 
-module.exports = withFart(nextConfig);
+module.exports = nextConfig;

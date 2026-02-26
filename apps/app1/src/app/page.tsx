@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 
 export default function Home() {
+  const router = useRouter();
   const [clickCount, setClickCount] = useState(0);
   const [labelColor, setLabelColor] = useState('#333');
   const [textInput, setTextInput] = useState('');
@@ -13,6 +15,7 @@ export default function Home() {
   const [isChecked, setIsChecked] = useState(false);
   const [radioValue, setRadioValue] = useState('option1');
   const [selectedOption, setSelectedOption] = useState('1');
+  const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
 
   const handleButtonClick = () => {
     setClickCount((prev) => prev - 1);
@@ -33,6 +36,12 @@ export default function Home() {
     setLabelColor(colorMap[value] || '#333');
   };
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      console.log(process.env);
+    }
+  }, []);
+
   return (
     <main
       style={{
@@ -46,6 +55,44 @@ export default function Home() {
       }}
     >
       <h1 style={{ marginBottom: '2rem', color: '#333' }}>Welcome to App1</h1>
+
+      {/* Navigation to Form Page */}
+      <div
+        style={{
+          marginBottom: '2rem',
+          padding: '1.5rem',
+          backgroundColor: '#e3f2fd',
+          borderRadius: '8px',
+          border: '2px solid #2196f3',
+          textAlign: 'center',
+        }}
+      >
+        <h2 style={{ marginTop: 0, marginBottom: '1rem', color: '#1976d2' }}>Test Multi-Page Form Flow</h2>
+        <p style={{ marginBottom: '1rem', color: '#555' }}>Try out our form with loading states, modals, and data transformation!</p>
+        <button
+          id="go-to-form-button"
+          onClick={() => router.push('/form')}
+          style={{
+            padding: '1rem 2rem',
+            fontSize: '1.1rem',
+            fontWeight: 'bold',
+            backgroundColor: '#2196f3',
+            color: 'white',
+            border: 'none',
+            borderRadius: '8px',
+            cursor: 'pointer',
+            transition: 'background-color 0.2s',
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.backgroundColor = '#1976d2';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.backgroundColor = '#2196f3';
+          }}
+        >
+          Go to Form →
+        </button>
+      </div>
 
       {/* Label */}
       <div
@@ -211,6 +258,31 @@ export default function Home() {
         </label>
       </div>
 
+      {/* File Upload */}
+      <div style={{ margin: '1rem 0' }}>
+        <label htmlFor="file-upload-1" style={{ display: 'block', marginBottom: '0.5rem', color: '#333' }}>
+          File Upload:
+        </label>
+        <input
+          id="file-upload-1"
+          type="file"
+          multiple
+          onChange={(e) => {
+            const files = Array.from(e.target.files || []);
+            setUploadedFiles(files.map((f) => f.name));
+          }}
+          style={{
+            padding: '0.5rem',
+            fontSize: '1rem',
+            borderRadius: '4px',
+            border: '1px solid #ccc',
+          }}
+        />
+        {uploadedFiles.length > 0 && (
+          <div style={{ marginTop: '0.5rem', fontSize: '0.9rem', color: '#666' }}>Uploaded: {uploadedFiles.join(', ')}</div>
+        )}
+      </div>
+
       {/* Radio Buttons */}
       <div style={{ margin: '1rem 0' }}>
         <fieldset style={{ border: '1px solid #ccc', borderRadius: '4px', padding: '1rem' }}>
@@ -263,6 +335,193 @@ export default function Home() {
         </fieldset>
       </div>
 
+      {/* Test Selector Elements */}
+      <div
+        style={{
+          margin: '2rem 0',
+          padding: '1rem',
+          backgroundColor: '#fff3cd',
+          borderRadius: '8px',
+          border: '1px solid #ffeaa7',
+        }}
+      >
+        <h3 style={{ margin: '0 0 1rem 0', color: '#333' }}>Test Selector Elements:</h3>
+
+        {/* Button with data-hook */}
+        <button
+          data-hook="test-hook-button"
+          onClick={() => console.log('Data-hook button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#e74c3c',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          Data-hook Button
+        </button>
+
+        {/* Button with data-cy */}
+        <button
+          data-cy="test-cypress-button"
+          onClick={() => console.log('Data-cy button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#9b59b6',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          Data-cy Button
+        </button>
+
+        {/* Button with data-test */}
+        <button
+          data-test="test-element-button"
+          onClick={() => console.log('Data-test button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#f39c12',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          Data-test Button
+        </button>
+
+        {/* Button with data-qa */}
+        <button
+          data-qa="test-qa-button"
+          onClick={() => console.log('Data-qa button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#1abc9c',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          Data-qa Button
+        </button>
+
+        <br />
+
+        {/* Button with aria-label */}
+        <button
+          aria-label="Close dialog button"
+          onClick={() => console.log('Aria-label button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#34495e',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          ×
+        </button>
+
+        {/* Button with title */}
+        <button
+          title="Save document to disk"
+          onClick={() => console.log('Title button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#2980b9',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          💾
+        </button>
+
+        {/* Input with name attribute */}
+        <input
+          name="user-search"
+          placeholder="Search users..."
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem',
+            border: '1px solid #ccc',
+            borderRadius: '4px',
+            width: '150px',
+          }}
+        />
+
+        {/* Button with role */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => console.log('Role button clicked')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              console.log('Role button activated via keyboard');
+            }
+          }}
+          style={{
+            display: 'inline-block',
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#27ae60',
+            color: 'white',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            userSelect: 'none',
+          }}
+        >
+          Role Button
+        </div>
+
+        {/* Button with unique class */}
+        <button
+          className="unique-submit-btn"
+          onClick={() => console.log('Unique class button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#8e44ad',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          Unique Class Button
+        </button>
+
+        {/* Button with text content only */}
+        <button
+          onClick={() => console.log('Text-based button clicked')}
+          style={{
+            margin: '0.5rem',
+            padding: '0.5rem 1rem',
+            backgroundColor: '#e67e22',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer',
+          }}
+        >
+          Find Me By Text
+        </button>
+      </div>
+
       {/* Display current state */}
       <div
         style={{
@@ -297,6 +556,9 @@ export default function Home() {
         </p>
         <p>
           <strong>Radio selection:</strong> {radioValue}
+        </p>
+        <p>
+          <strong>Uploaded files:</strong> {uploadedFiles.length > 0 ? uploadedFiles.join(', ') : '(none)'}
         </p>
       </div>
     </main>

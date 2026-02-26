@@ -12,17 +12,12 @@
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
     "test:visual": "playwright test",
-    "test:visual:ui": "playwright test --ui",
     "test:visual:debug": "playwright test --debug",
     "test:visual:update": "playwright test --update-snapshots",
-    "test:visual:force": "playwright test",
-    "fart": "fart",
-    "fart:dev": "fart dev",
+    "fart": "yarn fart:build && fart start",
+    "fart:build": "cd ../../packages/fart && yarn build",
     "fart:config": "fart config",
-    "fart:init": "fart init",
-    "dev:record": "RECORD_VISUAL=true next dev",
-    "dev:with-recording": "concurrently \"yarn fart:dev\" \"yarn dev:record\"",
-    "dev:with-recording:watch": "concurrently \"yarn fart:dev\" \"yarn dev:record\" --names \"recorder,next\" --prefix-colors \"blue,green\""
+    "fart:init": "fart init"
   },
   "dependencies": {
     "fart": "*",

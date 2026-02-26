@@ -1,9 +1,13 @@
 import fs from 'fs';
 import path from 'path';
+import { DEFAULT_SELECTOR_ATTRIBUTES } from './selectorConfig';
 
 export interface FartConfig {
   /** Directory where test files will be generated (relative to config file location) */
   testDir: string;
+
+  /** Command to start the development server */
+  command?: string;
 
   /** Base URL of the application for recording */
   baseUrl?: string;
@@ -34,6 +38,32 @@ export interface FartConfig {
     /** Host for the recording server */
     host?: string;
   };
+
+  /** Selector configuration */
+  selector?: {
+    /**
+     * Patterns to use for element selectors (in priority order after id and className)
+     * Supports wildcard patterns (e.g., 'data-*' matches any data attribute)
+     * Special pattern 'text' matches element's text content
+     * Default: ['data-*', 'aria-label', 'placeholder', 'alt', 'name', 'title', 'text']
+     */
+    attributes?: string[];
+  };
+
+  /** Timing configuration for test execution */
+  timing?: {
+    /** Minimum timeout between actions in ms (prevents too-fast replays) */
+    minTimeout?: number;
+
+    /** Minimum timeout before screenshots in ms */
+    minScreenshotDelay?: number;
+
+    /** Multiplier for recorded timing (1.0 = exact, >1.0 = slower, <1.0 = faster) */
+    timingMultiplier?: number;
+
+    /** Maximum timeout cap in ms (prevents excessive waits) */
+    maxTimeout?: number;
+  };
 }
 
 const DEFAULT_CONFIG: FartConfig = {
@@ -53,6 +83,15 @@ const DEFAULT_CONFIG: FartConfig = {
     port: 3001,
     host: 'localhost',
   },
+  selector: {
+    attributes: [...DEFAULT_SELECTOR_ATTRIBUTES],
+  },
+  timing: {
+    minTimeout: 100, // Minimum 100ms between actions
+    minScreenshotDelay: 200, // Minimum 200ms before screenshots
+    timingMultiplier: 1.0, // Use exact recorded timing
+    maxTimeout: 10000, // Cap at 10 seconds
+  },
 };
 
 /**
@@ -63,7 +102,7 @@ export async function loadConfig(configPath?: string, appDir?: string): Promise<
   let configDir: string;
 
   // If appDir is provided (from environment or parameter), use that as the starting point
-  const searchStartDir = appDir || process.env.FART_APP_DIR || process.cwd();
+  const searchStartDir = appDir ?? process.env.FART_APP_DIR ?? process.cwd();
 
   if (configPath) {
     resolvedConfigPath = path.resolve(searchStartDir, configPath);
@@ -95,8 +134,8 @@ export async function loadConfig(configPath?: string, appDir?: string): Promise<
     console.log(`⚙️ Loading FART config from: ${resolvedConfigPath}`);
 
     // Use dynamic import to support both TS and JS configs
-    const configModule = await import(resolvedConfigPath);
-    const userConfig = configModule.default || configModule;
+    const configModule = await import(/* webpackIgnore: true */ resolvedConfigPath);
+    const userConfig = configModule.default ?? configModule;
 
     // Merge user config with defaults
     const config: FartConfig = {
@@ -113,6 +152,10 @@ export async function loadConfig(configPath?: string, appDir?: string): Promise<
       server: {
         ...DEFAULT_CONFIG.server,
         ...userConfig.server,
+      },
+      selector: {
+        ...DEFAULT_CONFIG.selector,
+        ...userConfig.selector,
       },
     };
 

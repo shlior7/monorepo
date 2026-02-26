@@ -1,11 +1,13 @@
 import express from 'express';
 import bodyParser from 'body-parser';
-import { generateVitestTest } from './recorder';
+import { generateTest } from './test-generator';
 import { loadConfig } from './config';
+import type { RecordedAction, GenerateAssertionRequest, GenerateAssertionResponse } from './types/actions';
+import { generateAssertion } from './utils/assertion-runner';
 
 export async function startServer(appDir?: string) {
   // Use appDir parameter, environment variable, or current directory
-  const targetAppDir = appDir || process.env.FART_APP_DIR;
+  const targetAppDir = appDir ?? process.env.FART_APP_DIR;
   const { config, configDir } = await loadConfig(undefined, targetAppDir);
 
   console.log(`🎯 FART serving app in: ${configDir}`);
@@ -27,10 +29,63 @@ export async function startServer(appDir?: string) {
 
   app.use(bodyParser.json({ limit: '50mb' }));
 
+  app.post('/generate-action', async (req, res) => {
+    try {
+      const { action } = req.body;
+
+      // Validate and enrich the action (add warnings, suggestions, etc.)
+      const enrichedAction = await validateAndEnrichAction(action);
+
+      res.json({ action: enrichedAction });
+    } catch (error) {
+      console.error('Error validating action:', error);
+      res.status(500).json({ error: 'Failed to validate action' });
+    }
+  });
+
+  app.post('/generate-assertion', async (req, res) => {
+    try {
+      const request = req.body as GenerateAssertionRequest;
+
+      console.log('📸 Generating assertion...');
+      console.log(`   Actions: ${request.actions.length}`);
+      console.log(`   Element: ${request.selectedElement.locatorType}="${request.selectedElement.locator}"`);
+      console.log(`   Type: ${request.assertionType}`);
+
+      // Run Playwright test to generate assertion
+      const assertion = await generateAssertion(request, targetAppDir ?? configDir);
+
+      const response: GenerateAssertionResponse = {
+        success: true,
+        assertion,
+      };
+
+      res.json(response);
+    } catch (error) {
+      console.error('❌ Error generating assertion:', error);
+      const response: GenerateAssertionResponse = {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to generate assertion',
+      };
+      res.status(500).json(response);
+    }
+  });
+
+  // Helper function to validate and enrich actions
+  async function validateAndEnrichAction(action: RecordedAction): Promise<RecordedAction> {
+    // For now, just return the action as-is
+    // In the future, this could:
+    // - Validate that the locator is unique
+    // - Add warnings if the locator is fragile
+    // - Suggest better locators
+    // - Add smart waits based on element type
+    return action;
+  }
+
   app.post('/save-recording', async (req, res) => {
     try {
       const data = req.body;
-      const file = await generateVitestTest(data, targetAppDir);
+      const file = await generateTest(data, targetAppDir);
       res.json({ file });
     } catch (error) {
       console.error('Error generating test:', error);
@@ -38,8 +93,8 @@ export async function startServer(appDir?: string) {
     }
   });
 
-  const port = config.server?.port || 3001;
-  const host = config.server?.host || 'localhost';
+  const port = config.server?.port ?? 3001;
+  const host = config.server?.host ?? 'localhost';
 
   const server = app.listen(port, () => {
     console.log(`🚀 FART (Frontend Action Recording Testkit) server running on http://${host}:${port}`);

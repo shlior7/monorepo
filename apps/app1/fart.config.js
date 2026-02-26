@@ -14,12 +14,15 @@ const config = {
       fullPage: true,
       maxDiffPixels: 100,
       threshold: 0.2,
-      // When true, takes screenshots of specific elements when available
       elementSpecific: true,
+    },
+
+    selector: {
+      customAttributes: ['data-hook', 'data-cy', 'data-test', 'data-qa'],
+      fallbackAttributes: ['aria-label', 'title', 'placeholder', 'alt', 'role', 'name'],
     },
   },
 
-  // Recording server settings
   server: {
     port: 3001,
     host: 'localhost',

@@ -1,5 +1,5 @@
 // This is plain JS for browser injection
-if (process.env.RECORD_VISUAL === 'true') {
+if (process.env.NEXT_PUBLIC_RECORD_VISUAL === 'true' || process.env.RECORD_VISUAL === 'true') {
   console.log('🎯 FART (Frontend Action Recording Testkit) injected');
 
   let recording = false;
@@ -231,17 +231,8 @@ if (process.env.RECORD_VISUAL === 'true') {
       }
     });
 
-    // Keep keyboard shortcut as backup (Ctrl+Shift+R still works)
-    document.addEventListener('keydown', async (e) => {
-      if (e.ctrlKey && e.shiftKey && e.key === 'R') {
-        e.preventDefault();
-        if (!recording) {
-          await startRecording();
-        } else {
-          await stopRecording();
-        }
-      }
-    });
+    // Note: Keyboard shortcut (Ctrl+Shift+R) is handled by RecordingScript.tsx
+    // Removed duplicate listener here to prevent event listener accumulation
   }
 
   // Wait for DOM to be ready
